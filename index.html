@@ -183,6 +183,15 @@ src="https://www.facebook.com/tr?id=1209218556115745&ev=PageView&noscript=1"
   // Cargos que SE QUALIFICAM para a Sala Secreta
   var QUALIFICADOS = ['superior_cursando', 'superior_completo'];
   var GRUPO_URL = 'https://sndflw.com/i/wnIQeqY7uxS6GRcgPj2p';
+  // Webhook n8n — recebe os leads QUALIFICADOS para registro em planilha
+  var WEBHOOK_URL = 'https://webhook2.manager01.scvpgti.com.br/webhook/894aecb1-e9fb-4b79-8aa5-bbcd05b59443';
+
+  var ESC_LABELS = {
+    fundamental: 'Ensino Fundamental',
+    medio: 'Ensino Médio',
+    superior_cursando: 'Cursando Ensino Superior',
+    superior_completo: 'Ensino Superior Completo'
+  };
 
   var form = document.getElementById('leadForm');
   var okBox = document.getElementById('ok');
@@ -232,11 +241,36 @@ src="https://www.facebook.com/tr?id=1209218556115745&ev=PageView&noscript=1"
     form.style.display = 'none';
 
     if (qualificado) {
-      // Lead qualificado → evento de conversão + redireciona ao grupo
+      // Lead qualificado → evento de conversão + envio ao n8n + redireciona ao grupo
       if (window.fbq) {
         fbq('track', 'Lead', { content_name: 'Sala Secreta PC-AM', escolaridade: esc });
         fbq('trackCustom', 'LeadQualificado', { escolaridade: esc });
       }
+
+      // Dispara os dados para o webhook do n8n (registro em planilha).
+      // text/plain evita preflight CORS — a requisição chega ao n8n mesmo sem CORS configurado.
+      try {
+        var payload = {
+          nome: nome,
+          email: email,
+          whatsapp: fone,
+          whatsapp_formatado: wa.value,
+          escolaridade: esc,
+          escolaridade_label: ESC_LABELS[esc] || esc,
+          qualificado: true,
+          origem: 'Sala Secreta PC-AM',
+          pagina: window.location.href,
+          data_hora: new Date().toISOString()
+        };
+        fetch(WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify(payload),
+          keepalive: true,
+          mode: 'no-cors'
+        }).catch(function () {});
+      } catch (err) {}
+
       okBox.classList.add('show');
       setTimeout(function () { window.location.href = 'obrigado.html'; }, 1400);
     } else {
